@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🫏 Kanatlı Eşek Çiftliği — Eşek Besleme Oyunu</title>
+<meta name="description" content="Çiftlikte eşeğini sahiplen, besle, büyüt ve kanatlı eşeğe dönüştür! Three.js ile tek HTML oyunu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --panel: rgba(255,251,240,.92);
+    --panel-border: rgba(120,84,40,.18);
+    --brown:#7a4a21; --brown-dark:#5a3413;
+    --green:#4caf50; --green-dark:#2e7d32;
+    --orange:#ff9800; --red:#ef5350; --blue:#42a5f5; --pink:#ec407a;
+    --shadow: 0 10px 30px rgba(60,35,5,.25);
+    --radius: 18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:'Baloo 2','Nunito',system-ui,sans-serif;background:#87ceeb;color:var(--brown-dark);}
+  #scene-container{position:fixed;inset:0;}
+  #scene-container canvas{display:block;}
+
+  /* ---------- ÜST BAR ---------- */
+  #topbar{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none;z-index:20;}
+  .panel{background:var(--panel);border:2px solid var(--panel-border);border-radius:var(--radius);box-shadow:var(--shadow);backdrop-filter:blur(8px);pointer-events:auto;}
+  #title-card{padding:10px 16px;max-width:340px;}
+  #title-card h1{margin:0;font-size:22px;line-height:1.1;color:var(--brown);}
+  #title-card p{margin:4px 0 0;font-size:13px;opacity:.8;font-weight:600;}
+  #name-row{display:flex;gap:6px;align-items:center;margin-top:8px;}
+  #donkey-name{flex:1;min-width:0;padding:7px 10px;border:2px solid #e0c9a6;border-radius:12px;font-family:inherit;font-weight:800;font-size:15px;color:var(--brown-dark);background:#fff;}
+  #donkey-name:focus{outline:none;border-color:var(--orange);}
+  #level-badge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:linear-gradient(135deg,#ffd54f,#ffb300);color:#5d3a00;font-weight:800;padding:5px 12px;border-radius:999px;font-size:13px;box-shadow:0 3px 0 #c68400;}
+  #level-badge.winged{background:linear-gradient(135deg,#ce93d8,#ab47bc);color:#fff;box-shadow:0 3px 0 #7b1fa2;}
+
+  #stats-card{padding:12px 16px;width:300px;}
+  #stats-card h2{margin:0 0 8px;font-size:15px;color:var(--brown);}
+  .stat{margin-bottom:9px;}
+  .stat:last-child{margin-bottom:0;}
+  .stat-head{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:3px;}
+  .bar{height:14px;background:#e8dcc8;border-radius:999px;overflow:hidden;border:1px solid rgba(0,0,0,.08);}
+  .bar > div{height:100%;border-radius:999px;transition:width .5s ease;}
+  #xp-fill{background:linear-gradient(90deg,#ffd54f,#ff9800);}
+  #hunger-fill{background:linear-gradient(90deg,#ffb74d,#f57c00);}
+  #happy-fill{background:linear-gradient(90deg,#f48fb1,#ec407a);}
+  #energy-fill{background:linear-gradient(90deg,#81d4fa,#0288d1);}
+  #xp-text{font-size:12px;font-weight:700;opacity:.75;margin-top:2px;text-align:right;}
+
+  /* ---------- ALT AKSİYON BAR ---------- */
+  #actionbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:20;max-width:96vw;padding:10px;}
+  .btn{border:none;cursor:pointer;font-family:inherit;font-weight:800;border-radius:14px;padding:10px 14px;font-size:15px;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25);transition:transform .08s, box-shadow .08s, filter .15s;display:inline-flex;align-items:center;gap:6px;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.6);}
+  .btn small{font-size:11px;opacity:.9;font-weight:700;}
+  .btn-carrot{background:linear-gradient(180deg,#ffa726,#f57c00);}
+  .btn-hay{background:linear-gradient(180deg,#d4c94a,#b7a41f);color:#4a3d00;}
+  .btn-apple{background:linear-gradient(180deg,#ef5350,#c62828);}
+  .btn-water{background:linear-gradient(180deg,#42a5f5,#1565c0);}
+  .btn-pet{background:linear-gradient(180deg,#f48fb1,#d81b60);}
+  .btn-fly{background:linear-gradient(180deg,#ba68c8,#7b1fa2);}
+  .btn-sleep{background:linear-gradient(180deg,#78909c,#37474f);}
+  .btn-harvest{background:linear-gradient(180deg,#66bb6a,#2e7d32);}
+  .btn-ghost{background:rgba(255,255,255,.9);color:var(--brown-dark);border:2px solid var(--panel-border);}
+
+  /* ---------- HAREKET / KONTROL ---------- */
+  #move-pad{position:fixed;left:12px;bottom:14px;z-index:20;padding:10px;display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px;user-select:none;}
+  .pad-btn{border:2px solid var(--panel-border);background:#fff;border-radius:12px;font-size:18px;cursor:pointer;font-family:inherit;font-weight:800;color:var(--brown);box-shadow:0 3px 0 rgba(0,0,0,.15);}
+  .pad-btn:active{transform:translateY(2px);box-shadow:none;background:#ffe0b2;}
+  .pad-btn.empty{visibility:hidden;}
+  #side-controls{position:fixed;right:12px;bottom:14px;z-index:20;display:flex;flex-direction:column;gap:8px;padding:10px;align-items:stretch;}
+  #side-controls .btn{justify-content:center;font-size:13px;padding:9px 12px;}
+  #hint{position:fixed;left:12px;bottom:196px;z-index:19;font-size:12px;font-weight:700;background:rgba(0,0,0,.45);color:#fff;padding:6px 10px;border-radius:10px;max-width:250px;line-height:1.5;}
+
+  /* ---------- TOAST / FLOAT ---------- */
+  #toast{position:fixed;top:86px;left:50%;transform:translateX(-50%) translateY(-16px);background:rgba(58,35,10,.92);color:#fff;padding:11px 20px;border-radius:999px;font-weight:800;font-size:15px;opacity:0;pointer-events:none;transition:all .3s;z-index:40;box-shadow:var(--shadow);max-width:90vw;text-align:center;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  #float-layer{position:fixed;inset:0;pointer-events:none;z-index:39;overflow:hidden;}
+  .float-text{position:absolute;font-weight:800;font-size:20px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 12px rgba(255,152,0,.8);animation:floatUp 1.6s ease-out forwards;white-space:nowrap;}
+  @keyframes floatUp{0%{transform:translateY(0) scale(.7);opacity:0;}15%{opacity:1;transform:translateY(-14px) scale(1.15);}100%{transform:translateY(-90px) scale(1);opacity:0;}}
+
+  /* ---------- LEVEL UP ---------- */
+  #levelup{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(40,20,0,.45);backdrop-filter:blur(3px);}
+  #levelup.show{display:flex;}
+  #levelup-card{background:linear-gradient(180deg,#fff8e1,#ffe082);border:4px solid #ffb300;border-radius:24px;padding:28px 36px;text-align:center;box-shadow:var(--shadow);max-width:90vw;animation:pop .45s cubic-bezier(.2,1.6,.4,1);}
+  @keyframes pop{from{transform:scale(.5);opacity:0;}to{transform:scale(1);opacity:1;}}
+  #levelup-card h2{margin:0 0 8px;font-size:30px;color:#e65100;}
+  #levelup-card p{margin:0 0 16px;font-weight:700;font-size:16px;}
+  #levelup-card .big{font-size:56px;line-height:1;}
+
+  /* ---------- SKETCHFAB PANEL ---------- */
+  #sketchfab-panel{position:fixed;right:12px;top:120px;z-index:30;width:340px;max-width:calc(100vw - 24px);overflow:hidden;}
+  #sketchfab-panel summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14px;color:var(--brown);list-style:none;display:flex;justify-content:space-between;align-items:center;}
+  #sketchfab-panel summary::-webkit-details-marker{display:none;}
+  #sketchfab-panel .body{padding:0 12px 12px;}
+  #sketchfab-panel iframe{width:100%;height:220px;border:0;border-radius:12px;background:#ddd;}
+  #sketchfab-panel .attr{font-size:12px;margin:8px 2px 0;line-height:1.5;color:#555;}
+  #sketchfab-panel .attr a{color:#1caad9;font-weight:700;}
+  #sketchfab-panel .note{font-size:12px;background:#fff3e0;border-radius:10px;padding:8px 10px;margin-top:8px;line-height:1.5;font-weight:600;}
+
+  /* ---------- YARDIM ---------- */
+  #help-panel{position:fixed;left:12px;top:120px;z-index:30;width:300px;max-width:calc(100vw - 24px);}
+  #help-panel summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14px;color:var(--brown);list-style:none;}
+  #help-panel summary::-webkit-details-marker{display:none;}
+  #help-panel .body{padding:0 14px 14px;font-size:13px;font-weight:600;line-height:1.65;}
+  #help-panel .body b{color:#e65100;}
+
+  /* ---------- LOADING ---------- */
+  #loading{position:fixed;inset:0;background:linear-gradient(180deg,#aee2ff,#e8f7ff);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s;}
+  #loading.hide{opacity:0;pointer-events:none;}
+  #loading .donkey-emoji{font-size:84px;animation:bounce 1s ease-in-out infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-18px);}}
+  #loading p{font-weight:800;font-size:18px;color:var(--brown);}
+  #loading .bar{width:240px;}
+
+  @media (max-width: 820px){
+    #title-card{max-width:210px;padding:8px 12px;}
+    #title-card h1{font-size:17px;}
+    #title-card p{display:none;}
+    #stats-card{width:210px;padding:10px 12px;}
+    #help-panel{display:none;}
+    #sketchfab-panel{top:auto;bottom:210px;width:300px;}
+    #hint{display:none;}
+    #move-pad{grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);}
+    .btn{padding:9px 10px;font-size:13px;}
+    #actionbar{bottom:8px;padding:8px;gap:6px;}
+    #side-controls{bottom:150px;}
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="scene-container"></div>
+
+<!-- ÜST BAR -->
+<div id="topbar">
+  <div class="panel" id="title-card">
+    <h1>🫏 Kanatlı Eşek Çiftliği</h1>
+    <p>Eşeğini sahiplen, besle, büyüt — sonunda kanatları çıksın!</p>
+    <div id="name-row">
+      <input id="donkey-name" maxlength="20" value="Boncuğum" title="Eşeğinin adı">
+      <button class="btn btn-ghost" id="name-save" style="padding:7px 10px;">💾</button>
+    </div>
+    <span id="level-badge">⭐ Seviye 1 · Yavru Eşek</span>
+  </div>
+
+  <div class="panel" id="stats-card">
+    <h2>📊 Eşeğin Durumu</h2>
+    <div class="stat">
+      <div class="stat-head"><span>⭐ Deneyim (XP)</span><span id="xp-val">0</span></div>
+      <div class="bar"><div id="xp-fill" style="width:0%"></div></div>
+      <div id="xp-text">Sonraki seviyeye: 100 XP</div>
+    </div>
+    <div class="stat">
+      <div class="stat-head"><span>🍞 Açlık</span><span id="hunger-val">100</span></div>
+      <div class="bar"><div id="hunger-fill" style="width:100%"></div></div>
+    </div>
+    <div class="stat">
+      <div class="stat-head"><span>😊 Mutluluk</span><span id="happy-val">80</span></div>
+      <div class="bar"><div id="happy-fill" style="width:80%"></div></div>
+    </div>
+    <div class="stat">
+      <div class="stat-head"><span>⚡ Enerji</span><span id="energy-val">100</span></div>
+      <div class="bar"><div id="energy-fill" style="width:100%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- YARDIM -->
+<details class="panel" id="help-panel">
+  <summary>❓ Nasıl Oynanır?</summary>
+  <div class="body">
+    🖱️ <b>Sürükle:</b> Kamerayı döndür · <b>Tekerlek:</b> Yakınlaştır<br>
+    👆 <b>Yere tıkla:</b> Eşek oraya yürür · <b>Eşeğe tıkla:</b> Onu seversin<br>
+    ⌨️ <b>WASD / Ok tuşları:</b> Eşeği yürüt<br>
+    🥕 <b>Besle:</b> Yemek ver, XP kazan, büyüsün!<br>
+    🌾 <b>Hasat:</b> Havuç tarlasından havuç topla<br>
+    🪽 <b>Seviye 4</b> olunca <b>kanatları çıkar</b> ve uçabilirsin!<br>
+    😴 Enerji biterse dinlen, yoksa yavaşlar.
+  </div>
+</details>
+
+<!-- SKETCHFAB REFERANS PANELİ -->
+<details class="panel" id="sketchfab-panel">
+  <summary>🎨 Referans: Simple Farm (Synty) <span>▾</span></summary>
+  <div class="body">
+    <div class="sketchfab-embed-wrapper">
+      <iframe id="sketchfab-iframe" title="Simple Farm - Cartoon assets" frameborder="0" allowfullscreen
+        mozallowfullscreen="true" webkitallowfullscreen="true" allow="autoplay; fullscreen; xr-spatial-tracking"
+        xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share
+        loading="lazy" src="https://sketchfab.com/models/6f07f40ff5a94613ac4e92f256be7210/embed"></iframe>
+      <p class="attr">
+        <a href="https://sketchfab.com/3d-models/simple-farm-cartoon-assets-6f07f40ff5a94613ac4e92f256be7210" target="_blank" rel="nofollow">Simple Farm - Cartoon assets</a>
+        by <a href="https://sketchfab.com/syntystudios" target="_blank" rel="nofollow">Synty Studios</a> on
+        <a href="https://sketchfab.com" target="_blank" rel="nofollow">Sketchfab</a>
+      </p>
+    </div>
+    <div class="note">💡 Synty paketi telifli olduğu için doğrudan indirilemez; çiftlik sahnesi (ahır, çit, saman, değirmen, ağaçlar) bu referansa bakılarak Three.js ile kodla yeniden çizildi. Eşek modeli ise GitHub reposundaki <b>donkey.glb</b> dosyasından yükleniyor.</div>
+  </div>
+</details>
+
+<div id="hint">🖱️ Sürükle: kamera · Yere tıkla: yürü · Eşeğe tıkla: sev</div>
+
+<!-- HAREKET PAD -->
+<div class="panel" id="move-pad">
+  <span class="pad-btn empty"></span><button class="pad-btn" data-dir="up">▲</button><span class="pad-btn empty"></span>
+  <button class="pad-btn" data-dir="left">◀</button><span class="pad-btn empty"></span><button class="pad-btn" data-dir="right">▶</button>
+  <span class="pad-btn empty"></span><button class="pad-btn" data-dir="down">▼</button><span class="pad-btn empty"></span>
+</div>
+
+<!-- YAN KONTROLLER -->
+<div class="panel" id="side-controls">
+  <button class="btn btn-fly" id="fly-btn" disabled>🪽 Uç</button>
+  <button class="btn btn-sleep" id="sleep-btn">😴 Dinlen</button>
+  <button class="btn btn-ghost" id="cam-btn">📷 Takip: Açık</button>
+  <button class="btn btn-ghost" id="sound-btn">🔊 Ses: Açık</button>
+  <button class="btn btn-ghost" id="reset-btn">🗑️ Sıfırla</button>
+</div>
+
+<!-- ALT AKSİYON BAR -->
+<div class="panel" id="actionbar">
+  <button class="btn btn-carrot" id="feed-carrot">🥕 Havuç <small id="carrot-count">x3</small></button>
+  <button class="btn btn-hay" id="feed-hay">🌾 Saman</button>
+  <button class="btn btn-apple" id="feed-apple">🍎 Elma</button>
+  <button class="btn btn-water" id="feed-water">💧 Su</button>
+  <button class="btn btn-pet" id="pet-btn">🤚 Sev</button>
+  <button class="btn btn-harvest" id="harvest-btn">🧺 Hasat Et</button>
+</div>
+
+<div id="toast"></div>
+<div id="float-layer"></div>
+
+<!-- LEVEL UP -->
+<div id="levelup">
+  <div id="levelup-card">
+    <div class="big" id="levelup-emoji">🎉</div>
+    <h2 id="levelup-title">Seviye Atladın!</h2>
+    <p id="levelup-text">Eşeğin büyüdü!</p>
+    <button class="btn btn-carrot" id="levelup-ok" style="font-size:17px;padding:12px 26px;">Harika! 🫏</button>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="donkey-emoji">🫏</div>
+  <p>Çiftlik hazırlanıyor...</p>
+  <div class="bar"><div id="load-fill" style="width:20%;background:linear-gradient(90deg,#81d4fa,#0288d1);"></div></div>
+  <p style="font-size:13px;opacity:.7;" id="load-text">donkey.glb yükleniyor (GitHub modeli)</p>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ============================================================
+   KANATLI EŞEK ÇİFTLİĞİ — tek HTML Three.js oyunu
+   Eşek modeli: repo kökündeki donkey.glb (GitHub)
+   Model: "Donkey" by SleepyPineapple, CC-BY-4.0 (Sketchfab)
+   Çiftlik sahnesi: Synty "Simple Farm" referansıyla kodla çizildi
+   ============================================================ */
+
+// ---------- OYUN DURUMU ----------
+const LEVELS = [
+  { name: 'Yavru Eşek',    xp: 0,   scale: 0.55, emoji: '🐴' },
+  { name: 'Genç Eşek',     xp: 100, scale: 0.80, emoji: '🐎' },
+  { name: 'Yetişkin Eşek', xp: 350, scale: 1.05, emoji: '🫏' },
+  { name: 'Kanatlı Eşek',  xp: 800, scale: 1.25, emoji: '🪽' },
+];
+const SAVE_KEY = 'kanatli-esek-save-v1';
+let state = {
+  name: 'Boncuğum', xp: 0, hunger: 100, happiness: 80, energy: 100,
+  carrots: 3, pos: { x: 0, z: 2 }, muted: false, followCam: true,
+};
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (saved) state = { ...state, ...saved };
+} catch (e) { /* bozuk kayıt yok say */ }
+
+function save() {
+  state.pos = { x: donkey.position.x, z: donkey.position.z };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function levelOf(xp) {
+  let lvl = 0;
+  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i].xp) lvl = i;
+  return lvl;
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+// ---------- SES (WebAudio, dosyasız) ----------
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type = 'sine', vol = 0.18, when = 0, slideTo = null) {
+  if (state.muted || !audioCtx) return;
+  const t = audioCtx.currentTime + when;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur);
+}
+const sfx = {
+  pop:   () => tone(520, 0.12, 'sine', 0.2, 0, 880),
+  eat:   () => { tone(180, 0.09, 'square', 0.12); tone(140, 0.09, 'square', 0.12, 0.11); tone(170, 0.1, 'square', 0.12, 0.22); },
+  heart: () => { tone(660, 0.12, 'sine', 0.15); tone(880, 0.16, 'sine', 0.15, 0.09); },
+  level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.11)),
+  heehaw:() => { tone(300, 0.18, 'sawtooth', 0.12, 0, 520); tone(520, 0.28, 'sawtooth', 0.12, 0.2, 240); },
+  splash:() => tone(400, 0.25, 'sine', 0.15, 0, 900),
+  harvest:() => { tone(440, 0.1, 'triangle', 0.18); tone(587, 0.12, 'triangle', 0.18, 0.08); tone(880, 0.16, 'triangle', 0.18, 0.16); },
+};
+
+// ---------- SAHNE ----------
+const container = document.getElementById('scene-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 45, 110);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(7, 5.5, 9);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2.15;
+controls.minDistance = 3; controls.maxDistance = 45;
+controls.target.set(0, 1, 0);
+
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x6a9a4f, 0.85));
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.6);
+sun.position.set(14, 22, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -28; sun.shadow.camera.right = 28;
+sun.shadow.camera.top = 28; sun.shadow.camera.bottom = -28;
+sun.shadow.camera.far = 60;
+scene.add(sun);
+
+// ---------- YARDIMCI ÇİZİM ----------
+function mat(color, rough = 0.9) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 }); }
+function box(w, h, d, color, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m;
+}
+function cyl(rt, rb, h, color, x = 0, y = 0, z = 0, seg = 14) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m;
+}
+function sph(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat(color));
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; return m;
+}
+
+// ---------- ÇİFTLİK SAHNESİ (Synty Simple Farm tarzı, kodla) ----------
+const farm = new THREE.Group(); scene.add(farm);
+
+// Zemin
+const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), mat(0x77c24e, 1));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; farm.add(ground);
+const dirt = new THREE.Mesh(new THREE.CircleGeometry(15, 40), mat(0xd9b380, 1));
+dirt.rotation.x = -Math.PI / 2; dirt.position.y = 0.02; dirt.receiveShadow = true; farm.add(dirt);
+const path = box(3.2, 0.04, 26, 0xe6cfa0, 0, 0.03, 14); path.receiveShadow = true; farm.add(path);
+
+// Ahır
+function makeBarn() {
+  const g = new THREE.Group();
+  g.add(box(6, 3.6, 5, 0xd94f3d, 0, 1.8, 0));
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-3.4, 0); roofShape.lineTo(3.4, 0); roofShape.lineTo(0, 2.2); roofShape.closePath();
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: 5.6, bevelEnabled: false }), mat(0x8d3b2f));
+  roof.position.set(0, 3.6, -2.8); roof.castShadow = true; g.add(roof);
+  g.add(box(2.2, 2.4, 0.15, 0x7a3b22, 0, 1.2, 2.55));                       // kapı
+  g.add(box(2.5, 0.18, 0.2, 0xffffff, 0, 2.5, 2.55));
+  g.add(box(1, 1, 0.12, 0xfff3b0, -1.9, 2.4, 2.55));                        // pencere
+  g.add(box(1, 1, 0.12, 0xfff3b0, 1.9, 2.4, 2.55));
+  g.add(box(0.18, 3.6, 0.18, 0xffffff, -2.2, 1.8, 2.56));                   // köşe direkler
+  g.add(box(0.18, 3.6, 0.18, 0xffffff, 2.2, 1.8, 2.56));
+  g.position.set(-9, 0, -8); g.rotation.y = 0.5;
+  return g;
+}
+farm.add(makeBarn());
+
+// Ev (küçük çiftlik evi)
+function makeHouse() {
+  const g = new THREE.Group();
+  g.add(box(4, 2.6, 3.6, 0xffe8c2, 0, 1.3, 0));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.8, 4), mat(0xb5651d));
+  roof.position.y = 3.5; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+  g.add(box(0.9, 1.5, 0.1, 0x6d4c2f, 0, 0.75, 1.85));
+  g.add(box(0.8, 0.8, 0.1, 0xbfe3ff, -1.2, 1.6, 1.85));
+  g.add(box(0.8, 0.8, 0.1, 0xbfe3ff, 1.2, 1.6, 1.85));
+  g.position.set(10, 0, -9); g.rotation.y = -0.4;
+  return g;
+}
+farm.add(makeHouse());
+
+// Çit (eşek alanı sınırı)
+function makeFence() {
+  const g = new THREE.Group(); const R = 16;
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const x = Math.cos(a) * R, z = Math.sin(a) * R;
+    const p = box(0.16, 1.1, 0.16, 0xa9743f, x, 0.55, z);
+    p.rotation.y = -a; g.add(p);
+  }
+  for (let lvl = 0; lvl < 2; lvl++) {
+    for (let i = 0; i < 36; i++) {
+      const a1 = (i / 36) * Math.PI * 2, a2 = ((i + 1) / 36) * Math.PI * 2;
+      const x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R, x2 = Math.cos(a2) * R, z2 = Math.sin(a2) * R;
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const rail = box(len + 0.1, 0.14, 0.08, 0xc08a4e, (x1 + x2) / 2, 0.45 + lvl * 0.4, (z1 + z2) / 2);
+      rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1); g.add(rail);
+    }
+  }
+  return g;
+}
+farm.add(makeFence());
+
+// Ağaçlar
+function makeTree(x, z, s = 1) {
+  const g = new THREE.Group();
+  g.add(cyl(0.22 * s, 0.3 * s, 1.6 * s, 0x7a4a21, 0, 0.8 * s, 0));
+  g.add(sph(1.15 * s, 0x3f9e3f, 0, 2.2 * s, 0));
+  g.add(sph(0.8 * s, 0x57b84f, 0.7 * s, 1.8 * s, 0.3 * s));
+  g.add(sph(0.7 * s, 0x2f8a35, -0.7 * s, 1.9 * s, -0.2 * s));
+  g.position.set(x, 0, z); return g;
+}
+[[-14, 4, 1.2], [13, 6, 1], [-6, 13, 0.9], [7, -14, 1.1], [-15, -4, 1], [15, -3, 0.85], [4, 15, 1.15], [-11, 11, 0.8]]
+  .forEach(([x, z, s]) => farm.add(makeTree(x, z, s)));
+
+// Saman balyaları
+function makeHayBale(x, z, ry = 0) {
+  const g = new THREE.Group();
+  const b = cyl(0.55, 0.55, 0.9, 0xe8c94f, 0, 0.55, 0, 18);
+  b.rotation.z = Math.PI / 2; g.add(b);
+  g.position.set(x, 0, z); g.rotation.y = ry; return g;
+}
+farm.add(makeHayBale(-5, -6, 0.4)); farm.add(makeHayBale(-6.2, -5.2, 1.2)); farm.add(makeHayBale(6, 10, 0.9));
+
+// Yel değirmeni
+const windmillBlades = new THREE.Group();
+function makeWindmill() {
+  const g = new THREE.Group();
+  const tower = cyl(0.7, 1.3, 5.5, 0xf5f0e6, 0, 2.75, 0, 8); g.add(tower);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1, 8), mat(0xd94f3d));
+  cap.position.y = 6; cap.castShadow = true; g.add(cap);
+  for (let i = 0; i < 4; i++) {
+    const blade = box(0.5, 2.4, 0.06, 0xffffff, 0, 1.1, 0);
+    const holder = new THREE.Group();
+    holder.add(blade); holder.rotation.z = (i / 4) * Math.PI * 2;
+    windmillBlades.add(holder);
+  }
+  windmillBlades.position.set(0, 5.2, 0.9); g.add(windmillBlades);
+  g.position.set(-13, 0, -11);
+  return g;
+}
+farm.add(makeWindmill());
+
+// Su yalağı
+function makeTrough() {
+  const g = new THREE.Group();
+  g.add(box(2.4, 0.5, 1.1, 0x8d6e63, 0, 0.25, 0));
+  const water = box(2.1, 0.08, 0.85, 0x4fc3f7, 0, 0.48, 0); water.castShadow = false; g.add(water);
+  g.position.set(5, 0, -5); return g;
+}
+farm.add(makeTrough());
+
+// Havuç tarlası (tıklanabilir hasat)
+const carrotPatch = new THREE.Group();
+const carrotTops = [];
+function makeCarrotPatch() {
+  const soil = box(4.4, 0.18, 2.6, 0x8d5a2b, 0, 0.09, 0); carrotPatch.add(soil);
+  for (let i = 0; i < 12; i++) {
+    const top = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 8), mat(0xff7b1c));
+    cone.rotation.x = Math.PI; cone.position.y = 0.28; cone.castShadow = true; top.add(cone);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 6), mat(0x43a047));
+    leaf.position.y = 0.55; leaf.castShadow = true; top.add(leaf);
+    top.position.set(-1.8 + (i % 6) * 0.72, 0.18, -0.7 + Math.floor(i / 6) * 1.4);
+    carrotPatch.add(top); carrotTops.push(top);
+  }
+  carrotPatch.position.set(-6, 0, 8);
+  carrotPatch.userData.isCarrotPatch = true;
+  carrotPatch.traverse(o => o.userData.isCarrotPatch = true);
+  return carrotPatch;
+}
+farm.add(makeCarrotPatch());
+
+// Çiçekler + ot tutamları + taşlar
+for (let i = 0; i < 40; i++) {
+  const a = rand(0, Math.PI * 2), r = rand(3, 22);
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.random() < 0.55) {
+    const f = new THREE.Group();
+    f.add(cyl(0.02, 0.02, 0.3, 0x2e7d32, 0, 0.15, 0, 6));
+    f.add(sph(0.09, [0xff4081, 0xffeb3b, 0xff7043, 0xba68c8][i % 4], 0, 0.34, 0));
+    f.position.set(x, 0, z); farm.add(f);
+  } else {
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 6), mat(0x4caf50));
+    t.position.set(x, 0.2, z); t.castShadow = true; farm.add(t);
+  }
+}
+for (let i = 0; i < 8; i++) {
+  const a = rand(0, Math.PI * 2), r = rand(18, 30);
+  farm.add(sph(rand(0.3, 0.7), 0x9e9e9e, Math.cos(a) * r, 0.15, Math.sin(a) * r, 1, 0.6, 1));
+}
+
+// Bulutlar
+const clouds = [];
+function makeCloud(x, y, z, s = 1) {
+  const g = new THREE.Group();
+  const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+  [[0, 0, 0, 1.2], [1.1, -0.15, 0.2, 0.85], [-1.1, -0.1, -0.1, 0.8], [0.3, 0.35, -0.2, 0.75]].forEach(([cx, cy, cz, r]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r * s, 14, 10), cm);
+    m.position.set(cx * s, cy * s, cz * s); m.scale.y = 0.6; g.add(m);
+  });
+  g.position.set(x, y, z); scene.add(g); clouds.push(g); return g;
+}
+makeCloud(-14, 13, -18, 1.4); makeCloud(10, 15, -22, 1.1); makeCloud(2, 12, 20, 1.3); makeCloud(-20, 14, 8, 0.9); makeCloud(18, 13, 14, 1.2);
+
+// Güneş (görsel)
+const sunBall = sph(2.2, 0xffee58, 26, 24, -30); sunBall.castShadow = false;
+sunBall.material = new THREE.MeshBasicMaterial({ color: 0xffee58 }); scene.add(sunBall);
+
+// ---------- EŞEK ----------
+const donkey = new THREE.Group();          // hareket eden grup (konum/rotasyon)
+const donkeyInner = new THREE.Group();     // model + kanatlar (büyüme ölçeği)
+donkey.add(donkeyInner); scene.add(donkey);
+donkey.position.set(state.pos.x || 0, 0, state.pos.z ?? 2);
+
+let modelHeight = 1.5, modelCenterZ = 0, wingY = 1.05, wingZ = 0;
+let modelLoaded = false, modelDone = false;
+
+function normalizeModel(obj) {
+  const bbox = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3(); bbox.getSize(size);
+  const center = new THREE.Vector3(); bbox.getCenter(center);
+  const targetH = 1.5;
+  const s = targetH / size.y;
+  obj.scale.setScalar(s);
+  // yeniden hesapla (ölçek sonrası)
+  const bbox2 = new THREE.Box3().setFromObject(obj);
+  const c2 = new THREE.Vector3(); bbox2.getCenter(c2);
+  obj.position.x -= c2.x; obj.position.z -= c2.z; obj.position.y -= bbox2.min.y;
+  modelHeight = size.y * s; modelCenterZ = 0;
+  wingY = modelHeight * 0.68; wingZ = -modelHeight * 0.05;
+  return obj;
+}
+
+// Yedek eşek (GLB yüklenemezse) — primitiflerden sevimli eşek
+function buildFallbackDonkey() {
+  const g = new THREE.Group(); const grey = 0xb8b0a6, dark = 0x6b6259;
+  const body = sph(0.55, grey, 0, 0.95, 0, 1.5, 0.95, 0.85); g.add(body);
+  const head = sph(0.34, grey, 0, 1.35, 0.62, 1, 1.05, 1.15); g.add(head);
+  const muzzle = sph(0.2, 0xd8d0c4, 0, 1.22, 0.88, 1.1, 0.8, 0.9); g.add(muzzle);
+  [-0.16, 0.16].forEach(x => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 8), mat(grey));
+    ear.position.set(x, 1.72, 0.55); ear.rotation.x = -0.15; ear.castShadow = true; g.add(ear);
+    const eye = sph(0.045, 0x1a1a1a, x * 1.4, 1.42, 0.86); eye.castShadow = false; g.add(eye);
+  });
+  [[-0.3, 0.35], [0.3, 0.35], [-0.3, -0.4], [0.3, -0.4]].forEach(([x, z]) => {
+    g.add(cyl(0.09, 0.11, 0.75, grey, x, 0.38, z, 10));
+    g.add(cyl(0.11, 0.12, 0.12, dark, x, 0.06, z, 10));
+  });
+  const tail = cyl(0.04, 0.02, 0.6, dark, 0, 1.05, -0.82, 8); tail.rotation.x = 0.5; g.add(tail);
+  const mane = box(0.1, 0.5, 0.7, dark, 0, 1.32, 0.25); g.add(mane);
+  modelHeight = 1.95; wingY = 1.32; wingZ = -0.1;
+  return g;
+}
+
+// Kanatlar (seviye 4'te çıkar)
+function makeWing(side) {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide });
+  const pink = new THREE.MeshStandardMaterial({ color: 0xf8bbd0, roughness: 0.55, side: THREE.DoubleSide });
+  const feathers = [
+    { x: 0.42, y: 0.10, rz: 0.35, sx: 1.15, sy: 0.20, sz: 0.55, m: white },
+    { x: 0.72, y: 0.22, rz: 0.55, sx: 1.05, sy: 0.18, sz: 0.48, m: white },
+    { x: 0.95, y: 0.38, rz: 0.85, sx: 0.85, sy: 0.15, sz: 0.40, m: pink },
+    { x: 0.30, y: -0.02, rz: 0.05, sx: 0.9, sy: 0.18, sz: 0.5, m: white },
+  ];
+  feathers.forEach(f => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), f.m);
+    m.position.set(side * f.x, f.y, 0);
+    m.scale.set(f.sx, f.sy, f.sz);
+    m.rotation.z = side * f.rz;
+    m.castShadow = true; g.add(m);
+  });
+  g.userData.side = side;
+  return g;
+}
+const wingL = makeWing(-1), wingR = makeWing(1);
+wingL.position.set(-0.1, wingY, wingZ); wingR.position.set(0.1, wingY, wingZ);
+wingL.rotation.y = 0.4; wingR.rotation.y = -0.4;
+wingL.visible = wingR.visible = false;
+wingL.scale.setScalar(0.001); wingR.scale.setScalar(0.001);
+donkeyInner.add(wingL, wingR);
+
+function placeWings() {
+  wingL.position.set(-0.1, wingY, wingZ); wingR.position.set(0.1, wingY, wingZ);
+}
+
+// Modeli yükle (GitHub reposundaki donkey.glb)
+const loader = new GLTFLoader();
+loader.load('./donkey.glb',
+  (gltf) => {
+    if (modelDone) return; modelDone = true;
+    const model = gltf.scene;
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    normalizeModel(model);
+    donkeyInner.add(model);
+    placeWings();
+    modelLoaded = true;
+    document.getElementById('load-text').textContent = 'Eşek modeli yüklendi! 🫏';
+    hideLoading();
+    toast('🫏 ' + state.name + ' çiftliğe geldi! Onu besle, büyüt!');
+  },
+  (xhr) => {
+    if (xhr.total) document.getElementById('load-fill').style.width = (20 + (xhr.loaded / xhr.total) * 70) + '%';
+  },
+  (err) => {
+    if (modelDone) return; modelDone = true;
+    console.warn('donkey.glb yüklenemedi, yedek eşek kullanılıyor:', err);
+    donkeyInner.add(buildFallbackDonkey());
+    placeWings();
+    document.getElementById('load-text').textContent = 'Yedek eşek kullanıldı (donkey.glb bulunamadı)';
+    hideLoading();
+    toast('⚠️ Model yüklenemedi — yedek eşekle devam!');
+  }
+);
+function hideLoading() {
+  setTimeout(() => document.getElementById('loading').classList.add('hide'), 400);
+}
+// Güvenlik: 8 saniyede yükleme ekranını kapat
+setTimeout(() => {
+  if (!modelDone) {
+    modelDone = true;
+    donkeyInner.add(buildFallbackDonkey()); placeWings();
+    document.getElementById('load-text').textContent = 'Yedek eşek kullanıldı (model zaman aşımı)';
+  }
+  hideLoading();
+}, 8000);
+
+// ---------- PARÇACIKLAR (kalp / yıldız) ----------
+function makeSpriteTexture(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); return t;
+}
+const heartTex = makeSpriteTexture(ctx => {
+  ctx.fillStyle = '#ff5b8d'; ctx.beginPath();
+  ctx.moveTo(32, 54); ctx.bezierCurveTo(6, 34, 10, 10, 32, 20); ctx.bezierCurveTo(54, 10, 58, 34, 32, 54);
+  ctx.fill();
+});
+const starTex = makeSpriteTexture(ctx => {
+  ctx.fillStyle = '#ffd54f'; ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 11 : 26, a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    ctx[i ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
+  }
+  ctx.closePath(); ctx.fill();
+});
+const particles = [];
+function spawnParticles(tex, count, origin, spread = 0.6, up = 1.6) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    const s = new THREE.Sprite(m);
+    s.position.copy(origin).add(new THREE.Vector3(rand(-spread, spread), rand(0, 0.4), rand(-spread, spread)));
+    s.scale.setScalar(rand(0.22, 0.4));
+    s.userData = { vel: new THREE.Vector3(rand(-0.5, 0.5), rand(up * 0.6, up), rand(-0.5, 0.5)), life: 0, max: rand(1.1, 1.7) };
+    scene.add(s); particles.push(s);
+  }
+}
+function hearts(n = 6) { spawnParticles(heartTex, n, donkey.position.clone().add(new THREE.Vector3(0, modelHeight * 0.9 + 0.3, 0))); }
+function sparkles(n = 22) { spawnParticles(starTex, n, donkey.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 1.2, 2.4); }
+
+// ---------- YEMEK ----------
+const foods = [];
+function makeFoodMesh(type) {
+  const g = new THREE.Group();
+  if (type === 'carrot') {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 10), mat(0xff7b1c));
+    c.rotation.x = Math.PI; c.position.y = 0.25; c.castShadow = true; g.add(c);
+    const l = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 8), mat(0x43a047));
+    l.position.y = 0.6; l.castShadow = true; g.add(l);
+  } else if (type === 'hay') {
+    g.add(box(0.55, 0.35, 0.4, 0xe8c94f, 0, 0.18, 0));
+    g.add(box(0.5, 0.12, 0.36, 0xd4b83a, 0, 0.4, 0));
+  } else if (type === 'apple') {
+    g.add(sph(0.22, 0xe53935, 0, 0.22, 0));
+    g.add(cyl(0.02, 0.02, 0.18, 0x6d4c2f, 0, 0.46, 0, 6));
+    g.add(sph(0.09, 0x43a047, 0.1, 0.48, 0, 1.4, 0.5, 0.8));
+  } else if (type === 'water') {
+    g.add(cyl(0.3, 0.22, 0.2, 0x90a4ae, 0, 0.1, 0, 14));
+    const w = cyl(0.26, 0.26, 0.04, 0x4fc3f7, 0, 0.2, 0, 14); w.castShadow = false; g.add(w);
+  }
+  return g;
+}
+const FOOD_STATS = {
+  carrot: { hunger: 22, happy: 10, xp: 25, label: '🥕 Havuç' },
+  hay:    { hunger: 30, happy: 5,  xp: 18, label: '🌾 Saman' },
+  apple:  { hunger: 18, happy: 18, xp: 30, label: '🍎 Elma' },
+  water:  { hunger: 8,  happy: 8,  xp: 12, label: '💧 Su' },
+};
+let walkTarget = null;      // {x, z, onArrive}
+let eatingTimer = 0, hopTimer = 0, sleepTimer = 0;
+let flying = false, sleeping = false;
+
+function feed(type) {
+  ensureAudio();
+  if (sleeping) { toast('😴 Eşek uyuyor, önce uyandır!'); return; }
+  if (type === 'carrot') {
+    if (state.carrots <= 0) { toast('🥕 Havucun kalmadı! 🧺 Hasat Et butonuyla topla.'); sfx.pop(); return; }
+    state.carrots--; updateHUD();
+  }
+  // Bekleyen eski yemeği temizle (üst üste yemek birikmesin).
+  if (walkTarget && walkTarget.foodMesh) {
+    scene.remove(walkTarget.foodMesh);
+    const oldIndex = foods.indexOf(walkTarget.foodMesh);
+    if (oldIndex >= 0) foods.splice(oldIndex, 1);
+  }
+  const fwd = new THREE.Vector3(Math.sin(donkey.rotation.y), 0, Math.cos(donkey.rotation.y));
+  const pos = donkey.position.clone().add(fwd.multiplyScalar(1.6)).add(new THREE.Vector3(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)));
+  const r = Math.hypot(pos.x, pos.z), maxR = flying ? 28 : 14;
+  if (r > maxR) { pos.x *= maxR / r; pos.z *= maxR / r; }
+  const mesh = makeFoodMesh(type);
+  mesh.position.set(pos.x, 0, pos.z);
+  mesh.rotation.y = rand(0, Math.PI * 2);
+  scene.add(mesh); foods.push(mesh);
+  walkTarget = { x: pos.x, z: pos.z, foodMesh: mesh, onArrive: () => eatFood(type, mesh) };
+  sfx.pop();
+}
+function eatFood(type, mesh) {
+  const st = FOOD_STATS[type];
+  scene.remove(mesh); foods.splice(foods.indexOf(mesh), 1);
+  eatingTimer = 1.4; hopTimer = 0.5;
+  state.hunger = clamp(state.hunger + st.hunger, 0, 100);
+  state.happiness = clamp(state.happiness + st.happy, 0, 100);
+  state.energy = clamp(state.energy + 4, 0, 100);
+  gainXP(st.xp);
+  hearts(5); sfx.eat(); if (type === 'water') sfx.splash();
+  floatText(st.label + ' +XP ' + st.xp);
+  updateHUD(); save();
+}
+let lastPet = 0;
+function petDonkey() {
+  ensureAudio();
+  if (sleeping) { toast('😴 Şşş... eşek uyuyor 💤'); return; }
+  const now = performance.now();
+  if (now - lastPet < 800) return;
+  lastPet = now;
+  hopTimer = 0.6;
+  state.happiness = clamp(state.happiness + 8, 0, 100);
+  gainXP(6);
+  hearts(7); sfx.heart(); if (Math.random() < 0.3) sfx.heehaw();
+  floatText('🤚 Sevdin! +XP 6');
+  updateHUD(); save();
+}
+function harvest() {
+  ensureAudio();
+  state.carrots += 3;
+  carrotTops.forEach((t, i) => { t.scale.setScalar(0.01); setTimeout(() => t.scale.setScalar(1), 300 + i * 60); });
+  sfx.harvest(); floatText('🧺 +3 Havuç!');
+  toast('🧺 Tarladan 3 havuç topladın!');
+  updateHUD(); save();
+}
+function gainXP(n) {
+  const before = levelOf(state.xp);
+  state.xp += n;
+  const after = levelOf(state.xp);
+  if (after > before) onLevelUp(after);
+}
+function onLevelUp(lvl) {
+  const L = LEVELS[lvl];
+  sparkles(26); sfx.level(); if (lvl === 3) setTimeout(() => sfx.heehaw(), 400);
+  document.getElementById('levelup-emoji').textContent = L.emoji;
+  document.getElementById('levelup-title').textContent = 'Seviye ' + (lvl + 1) + ' — ' + L.name + '!';
+  document.getElementById('levelup-text').textContent =
+    lvl === 3 ? '🎉 İNANILMAZ! Eşeğinin KANATLARI ÇIKTI! Artık uçabilirsin! 🪽'
+              : 'Eşeğin büyüdü ve güçlendi! Biraz daha besle!';
+  document.getElementById('levelup').classList.add('show');
+  updateHUD();
+}
+document.getElementById('levelup-ok').onclick = () => document.getElementById('levelup').classList.remove('show');
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function floatText(txt) {
+  const el = document.createElement('div');
+  el.className = 'float-text'; el.textContent = txt;
+  el.style.left = (42 + Math.random() * 16) + 'vw';
+  el.style.top = (52 + Math.random() * 10) + 'vh';
+  $('float-layer').appendChild(el);
+  setTimeout(() => el.remove(), 1700);
+}
+function updateHUD() {
+  const lvl = levelOf(state.xp), L = LEVELS[lvl];
+  $('donkey-name').value = state.name;
+  const badge = $('level-badge');
+  badge.textContent = '⭐ Seviye ' + (lvl + 1) + ' · ' + L.name;
+  badge.classList.toggle('winged', lvl === 3);
+  const next = LEVELS[lvl + 1];
+  const pct = next ? ((state.xp - L.xp) / (next.xp - L.xp)) * 100 : 100;
+  $('xp-fill').style.width = pct + '%';
+  $('xp-val').textContent = state.xp;
+  $('xp-text').textContent = next ? 'Sonraki seviyeye: ' + (next.xp - state.xp) + ' XP' : '👑 Maksimum seviyedesin!';
+  $('hunger-fill').style.width = state.hunger + '%'; $('hunger-val').textContent = Math.round(state.hunger);
+  $('happy-fill').style.width = state.happiness + '%'; $('happy-val').textContent = Math.round(state.happiness);
+  $('energy-fill').style.width = state.energy + '%'; $('energy-val').textContent = Math.round(state.energy);
+  $('carrot-count').textContent = 'x' + state.carrots;
+  $('fly-btn').disabled = lvl < 3;
+  $('fly-btn').textContent = flying ? '🛬 İn' : '🪽 Uç';
+  $('cam-btn').textContent = '📷 Takip: ' + (state.followCam ? 'Açık' : 'Kapalı');
+  $('sound-btn').textContent = state.muted ? '🔇 Ses: Kapalı' : '🔊 Ses: Açık';
+  $('sleep-btn').textContent = sleeping ? '☀️ Uyandır' : '😴 Dinlen';
+}
+$('feed-carrot').onclick = () => feed('carrot');
+$('feed-hay').onclick = () => feed('hay');
+$('feed-apple').onclick = () => feed('apple');
+$('feed-water').onclick = () => feed('water');
+$('pet-btn').onclick = petDonkey;
+$('harvest-btn').onclick = harvest;
+$('name-save').onclick = () => {
+  state.name = $('donkey-name').value.trim() || 'Boncuğum';
+  $('donkey-name').value = state.name; save(); toast('💾 Eşeğinin adı: ' + state.name);
+};
+$('donkey-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('name-save').click(); });
+$('fly-btn').onclick = () => {
+  ensureAudio();
+  if (levelOf(state.xp) < 3) { toast('🪽 Önce seviye 4 olmalısın!'); return; }
+  flying = !flying; sfx.pop();
+  toast(flying ? '🪽 Uçuyoruz! WASD ile gökyüzünde süzül!' : '🛬 Yere iniyoruz...');
+  updateHUD();
+};
+$('sleep-btn').onclick = () => {
+  ensureAudio(); sleeping = !sleeping; sfx.pop();
+  toast(sleeping ? '😴 Eşek dinleniyor... (enerji doluyor)' : '☀️ Eşek uyandı!');
+  updateHUD();
+};
+$('cam-btn').onclick = () => { state.followCam = !state.followCam; updateHUD(); save(); };
+$('sound-btn').onclick = () => { state.muted = !state.muted; updateHUD(); save(); };
+$('reset-btn').onclick = () => {
+  if (confirm('Eşeğinin tüm ilerlemesi silinsin mi?')) {
+    localStorage.removeItem(SAVE_KEY); location.reload();
+  }
+};
+
+// ---------- HAREKET ----------
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const padState = { up: false, down: false, left: false, right: false };
+document.querySelectorAll('.pad-btn[data-dir]').forEach(btn => {
+  const d = btn.dataset.dir;
+  const on = e => { e.preventDefault(); ensureAudio(); padState[d] = true; };
+  const off = () => padState[d] = false;
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off); btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+});
+
+// Tıklama: yere yürü / eşeği sev / tarladan hasat
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downX = 0, downY = 0;
+renderer.domElement.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; ensureAudio(); });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // sürükleme, tıklama değil
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hitDonkey = raycaster.intersectObject(donkey, true);
+  if (hitDonkey.length) { petDonkey(); return; }
+  const hitPatch = raycaster.intersectObject(carrotPatch, true);
+  if (hitPatch.length) { harvest(); return; }
+  const groundHit = raycaster.intersectObject(ground);
+  if (groundHit.length) {
+    const p = groundHit[0].point;
+    const r = Math.hypot(p.x, p.z), maxR = flying ? 28 : 14;
+    if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+    walkTarget = { x: p.x, z: p.z, onArrive: null };
+  }
+});
+
+// ---------- ANİMASYON DÖNGÜSÜ ----------
+const clock = new THREE.Clock();
+let decayTimer = 0, saveTimer = 0, idleTimer = 0, prevDonkeyPos = donkey.position.clone();
+let wingPop = 0; // kanat açılma animasyonu
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // --- Hareket girdisi ---
+  let mx = 0, mz = 0;
+  if (keys['w'] || keys['arrowup'] || padState.up) mz -= 1;
+  if (keys['s'] || keys['arrowdown'] || padState.down) mz += 1;
+  if (keys['a'] || keys['arrowleft'] || padState.left) mx -= 1;
+  if (keys['d'] || keys['arrowright'] || padState.right) mx += 1;
+  if (mx || mz) walkTarget = null;
+
+  let moving = false;
+  const speedBase = sleeping ? 0 : (state.energy < 15 ? 1.1 : 2.6) * (flying ? 1.6 : 1);
+  if (!sleeping && (mx || mz)) {
+    // kamera yönüne göre hareket
+    const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir); camDir.y = 0; camDir.normalize();
+    const camRight = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0));
+    const move = new THREE.Vector3().addScaledVector(camDir, -mz).addScaledVector(camRight, mx).normalize();
+    donkey.position.addScaledVector(move, speedBase * dt);
+    const targetRot = Math.atan2(move.x, move.z);
+    donkey.rotation.y += shortestAngle(donkey.rotation.y, targetRot) * Math.min(1, dt * 10);
+    moving = true;
+    state.energy = clamp(state.energy - dt * 1.2, 0, 100);
+  } else if (walkTarget && !sleeping) {
+    const dx = walkTarget.x - donkey.position.x, dz = walkTarget.z - donkey.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.35) {
+      const move = new THREE.Vector3(dx / dist, 0, dz / dist);
+      donkey.position.addScaledVector(move, speedBase * dt);
+      const targetRot = Math.atan2(move.x, move.z);
+      donkey.rotation.y += shortestAngle(donkey.rotation.y, targetRot) * Math.min(1, dt * 10);
+      moving = true;
+      state.energy = clamp(state.energy - dt * 0.8, 0, 100);
+    } else {
+      if (walkTarget.onArrive) walkTarget.onArrive();
+      walkTarget = null;
+    }
+  } else {
+    // boşta: ara sıra kendi kendine otla / etrafa bak
+    idleTimer -= dt;
+    if (idleTimer <= 0) {
+      idleTimer = rand(4, 9);
+      if (!flying && Math.random() < 0.5) {
+        const a = rand(0, Math.PI * 2), r = rand(2, 11);
+        walkTarget = { x: Math.cos(a) * r, z: Math.sin(a) * r, onArrive: null };
+      } else {
+        donkey.rotation.y += rand(-1, 1);
+      }
+    }
+  }
+
+  // sınırlar
+  const boundR = flying ? 30 : 15.2;
+  const rr = Math.hypot(donkey.position.x, donkey.position.z);
+  if (rr > boundR) { donkey.position.x *= boundR / rr; donkey.position.z *= boundR / rr; }
+
+  // --- Büyüme (ölçek) ---
+  const lvl = levelOf(state.xp);
+  const targetScale = LEVELS[lvl].scale;
+  const cur = donkeyInner.scale.x;
+  donkeyInner.scale.setScalar(cur + (targetScale - cur) * Math.min(1, dt * 2.5));
+
+  // --- Kanatlar ---
+  const winged = lvl >= 3;
+  if (winged && wingPop < 1) wingPop = Math.min(1, wingPop + dt * 1.4);
+  const popScale = wingPop * (1 + Math.sin(wingPop * Math.PI) * 0.25);
+  wingL.visible = wingR.visible = winged;
+  wingL.scale.setScalar(Math.max(0.001, popScale));
+  wingR.scale.setScalar(Math.max(0.001, popScale));
+  const flapSpeed = flying ? 16 : 3.2;
+  const flapAmp = flying ? 0.85 : 0.28;
+  const flap = Math.sin(t * flapSpeed) * flapAmp + (flying ? 0.15 : 0.35);
+  wingR.rotation.z = flap; wingL.rotation.z = -flap;
+  wingR.rotation.y = -0.4 + Math.sin(t * flapSpeed * 0.5) * 0.08;
+  wingL.rotation.y = 0.4 - Math.sin(t * flapSpeed * 0.5) * 0.08;
+
+  // --- Yükseklik (uçuş) ---
+  const targetY = flying ? 3.6 : 0;
+  donkey.position.y += (targetY - donkey.position.y) * Math.min(1, dt * 2.2);
+  donkey.rotation.x = flying ? -0.12 : 0;
+
+  // --- Yürüme / yeme / uyku animasyonları ---
+  let bobY = 0, pitch = 0, squash = 1;
+  if (moving) { bobY = Math.abs(Math.sin(t * 9)) * 0.09; pitch = Math.sin(t * 9) * 0.03; }
+  else if (eatingTimer > 0) { pitch = Math.sin(t * 11) * 0.1 + 0.08; squash = 1 + Math.sin(t * 11) * 0.03; }
+  else if (sleeping) { squash = 0.92; pitch = 0.06; }
+  else { bobY = Math.sin(t * 1.6) * 0.02; pitch = Math.sin(t * 0.9) * 0.02; } // nefes
+  if (hopTimer > 0) { hopTimer -= dt; bobY += Math.abs(Math.sin(hopTimer * 14)) * 0.22; }
+  if (eatingTimer > 0) eatingTimer -= dt;
+  donkeyInner.position.y = bobY;
+  donkeyInner.rotation.x = pitch;
+  donkeyInner.scale.y = donkeyInner.scale.x * squash;
+
+  // Uyku sırasında enerji düzenli dolar; Zzz parçacıkları aralıklı görünür.
+  if (sleeping) {
+    state.energy = clamp(state.energy + dt * 7, 0, 100);
+    if (Math.random() < dt * 1.4) {
+      spawnParticles(starTex, 1, donkey.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 0.2, 0.7);
+    }
+  }
+
+  // --- Çevre animasyonları ---
+  windmillBlades.rotation.z += dt * 0.9;
+  clouds.forEach((c, i) => { c.position.x += dt * (0.25 + i * 0.05); if (c.position.x > 38) c.position.x = -38; });
+  sunBall.rotation.y += dt * 0.1;
+  foods.forEach(f => { f.rotation.y += dt * 1.5; f.position.y = Math.abs(Math.sin(t * 3 + f.position.x)) * 0.06; });
+
+  // --- Parçacıklar ---
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.userData.life += dt;
+    p.position.addScaledVector(p.userData.vel, dt);
+    p.material.opacity = 1 - p.userData.life / p.userData.max;
+    if (p.userData.life >= p.userData.max) { scene.remove(p); p.material.dispose(); particles.splice(i, 1); }
+  }
+
+  // --- İstatistik azalması ---
+  decayTimer += dt;
+  if (decayTimer >= 3) {
+    decayTimer = 0;
+    state.hunger = clamp(state.hunger - 1.2, 0, 100);
+    state.happiness = clamp(state.happiness - (state.hunger < 20 ? 1.5 : 0.4), 0, 100);
+    if (state.hunger <= 0) { state.happiness = clamp(state.happiness - 1, 0, 100); }
+    updateHUD();
+  }
+  saveTimer += dt;
+  if (saveTimer >= 6) { saveTimer = 0; save(); }
+
+  // --- Kamera takibi ---
+  if (state.followCam) {
+    const delta = donkey.position.clone().sub(prevDonkeyPos);
+    camera.position.add(delta);
+    controls.target.add(delta);
+  }
+  prevDonkeyPos.copy(donkey.position);
+  controls.update();
+  renderer.render(scene, camera);
+}
+function shortestAngle(from, to) {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+updateHUD();
+animate();
+</script>
+</body>
+</html>
